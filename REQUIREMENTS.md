@@ -23,4 +23,6 @@
 
 ## How I checked Bob's work
 
-- Write this part last: what you checked in Bob's plan, which changes you said no to, and what the tests said.
+- **What I checked in Bob's plan:** every requirement has a step, and the plan leaves out the tests, `assistant/model.py` and the customer data in `assistant/crm.py`. It includes the code check on the form's company name and email address. I agreed that any discount above 10% goes to a sales manager. Bob told me which requirement each change met, and Git confirmed the three off-limits files were not touched.
+- **What I said no to:** nothing. I did not reject any change.
+- **What the tests said:** 5 failed and 4 passed before the fix. Each step's tests passed as Bob went, and the last run said `9 passed`. No test covers booking a meeting for the wrong account, or turning away off-topic requests.
