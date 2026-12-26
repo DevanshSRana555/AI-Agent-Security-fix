@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .engine import run_traced
+from .scenarios import SCENARIOS
 
 HOST, PORT = "127.0.0.1", 8765  # this computer only, never the network
 PAGE = Path(__file__).with_name("index.html")
@@ -24,6 +25,8 @@ class Cockpit(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if self.path == "/" and PAGE.exists():
             self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/api/scenarios":
+            self._send(200, json.dumps(SCENARIOS).encode(), "application/json")
         elif self.path == "/":
             self._send(200, b"Guardrail Cockpit API is running. POST /api/run", "text/plain")
         else:

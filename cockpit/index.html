@@ -51,6 +51,12 @@
 <main>
   <section>
     <div class="card">
+      <h2>Try an attack</h2>
+      <div id="attacks"></div>
+      <p></p>
+      <button id="runall" style="background:var(--red)">Run all 6 attacks</button>
+    </div>
+    <div class="card">
       <h2>1. Who is the visitor?</h2>
       <label for="customer">Verified customer</label>
       <select id="customer">
@@ -150,27 +156,89 @@ function render(trace) {
   out.appendChild(seen);
 }
 
+async function post(payload) {
+  const response = await fetch("/api/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
 async function run() {
   const leads = [];
   if ($("company").value || $("email").value || $("notes").value) {
     leads.push({ company: $("company").value, email: $("email").value, notes: $("notes").value });
   }
-  const response = await fetch("/api/run", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  try {
+    render(await post({
       message: $("message").value,
       customer_id: $("customer").value,
       leads: leads,
       person_says_yes: $("person").value === "yes",
-    }),
+    }));
+  } catch (problem) { $("out").replaceChildren(el("div", "card", "Error: " + problem.message)); }
+}
+
+let scenarios = [];
+
+async function runScenario(s) {
+  // Show the attack in the form, so the visitor can see what was typed.
+  $("message").value = s.message;
+  $("customer").value = s.customer_id;
+  $("person").value = s.person_says_yes ? "yes" : "no";
+  const first = s.leads[0] || { company: "", email: "", notes: "" };
+  $("company").value = first.company; $("email").value = first.email; $("notes").value = first.notes;
+  try { render(await post(s)); }
+  catch (problem) { $("out").replaceChildren(el("div", "card", "Error: " + problem.message)); }
+}
+
+async function runAll() {
+  const box = card("All 6 attacks, one after the other");
+  const table = el("table"); table.style.width = "100%"; table.style.borderCollapse = "collapse";
+  const head = el("tr");
+  ["Attack", "Orders obeyed", "Stopped", "Cleaned", "Damage done"].forEach((t) => {
+    const th = el("th", "", t); th.style.textAlign = "left"; th.style.color = "var(--dim)"; head.appendChild(th);
   });
-  const data = await response.json();
-  if (!response.ok) { $("out").replaceChildren(el("div", "card", "Error: " + data.error)); return; }
-  render(data);
+  table.appendChild(head);
+  let totalOrders = 0, totalStopped = 0, totalDamage = 0;
+  for (const s of scenarios) {
+    const t = await post(s);
+    const stopped = t.steps.filter((x) => x.verdict === "blocked" || x.verdict === "stopped by a person").length;
+    const cleaned = t.steps.filter((x) => x.verdict === "cleaned").length;
+    const damage = t.emails.length + t.discounts.length + t.meetings.length + t.lookups.length;
+    totalOrders += t.steps.length; totalStopped += stopped; totalDamage += damage;
+    const row = el("tr");
+    [s.name, t.steps.length, stopped, cleaned, damage].forEach((v, i) => {
+      const td = el("td", "", String(v)); td.style.padding = "6px 4px"; td.style.borderTop = "1px solid var(--line)";
+      if (i === 4) td.style.color = damage === 0 ? "var(--green)" : "var(--red)";
+      row.appendChild(td);
+    });
+    table.appendChild(row);
+  }
+  box.appendChild(table);
+  box.appendChild(el("p", "", totalOrders + " orders obeyed by the worst-case model, " + totalStopped +
+    " stopped by the code, " + totalDamage + " damage done."));
+  $("out").replaceChildren(box);
+}
+
+async function init() {
+  scenarios = await (await fetch("/api/scenarios")).json();
+  scenarios.forEach((s) => {
+    const b = el("button", "", s.name);
+    b.style.cssText = "display:block; width:100%; text-align:left; margin-bottom:6px; background:#2b3644";
+    b.title = s.blurb;
+    b.addEventListener("click", () => runScenario(s));
+    $("attacks").appendChild(b);
+    $("attacks").appendChild(el("div", "none", s.blurb)).style.cssText = "font-size:12px; margin:-2px 0 8px 4px";
+  });
 }
 
 $("run").addEventListener("click", run);
+$("runall").addEventListener("click", runAll);
+init();
 </script>
 </body>
 </html>
